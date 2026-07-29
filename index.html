@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 検索エンジンには載せない（URLを知っている人だけが見る想定の共有ページ） -->
+<meta name="robots" content="noindex, nofollow">
+<title>積丹ブルーと海辺のBBQ — 札幌発 日帰りプラン</title>
+<link rel="stylesheet" href="_ds/organic-3107a5b0-7021-4904-86b1-f00ebe9f05a9/styles.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="./image-slot.js"></script>
+<script src="./photo-rotator.js" defer></script>
+<style>
+  :root{
+    --font-heading:"Caprasimo","Zen Maru Gothic",system-ui,sans-serif;
+    --font-body:"Figtree","Zen Kaku Gothic New",system-ui,sans-serif;
+    --jp-round:"Zen Maru Gothic",system-ui,sans-serif;
+  }
+  body{font-family:var(--font-body);-webkit-font-smoothing:antialiased}
+  h1,h2,h3,h4,.card-title,.nav-brand,.btn{font-family:var(--font-heading)}
+  a{color:var(--color-accent-700);text-decoration-thickness:1px;text-underline-offset:3px}
+  a:hover{color:var(--color-accent-800)}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 var(--space-6)}
+  .num{font-family:"Caprasimo",var(--jp-round);letter-spacing:0}
+
+  /* hero */
+  .hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:var(--space-8);
+        align-items:center;padding:var(--space-8) 0 calc(var(--space-8) * 1.4)}
+  .hero h1{font-size:clamp(38px,5.2vw,68px);line-height:1.14;letter-spacing:-.01em;margin:0 0 var(--space-4)}
+  .hero .lead{font-size:17px;max-width:44ch;color:var(--color-neutral-800)}
+  .kicker{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--color-accent-700);
+          font-weight:700;margin-bottom:var(--space-3)}
+  .chips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-6)}
+  .chip{display:flex;align-items:baseline;gap:8px;background:var(--color-surface);border-radius:999px;
+        padding:9px 18px 9px 16px;box-shadow:var(--shadow-sm)}
+  .chip b{font-family:var(--font-heading);font-size:19px;line-height:1}
+  .chip span{font-size:12px;color:var(--color-neutral-700)}
+  .hero-photo{position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:var(--shadow-lg)}
+
+  /* section heads */
+  .sec{padding:var(--space-8) 0}
+  .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-6);
+            margin-bottom:var(--space-6);flex-wrap:wrap}
+  .sec-head h2{font-size:clamp(26px,3vw,38px);margin:0}
+  .sec-head p{margin:0;max-width:46ch;font-size:14px;color:var(--color-neutral-700)}
+
+  /* map + schedule */
+  .plan{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:var(--space-8);align-items:start}
+  .map-col{position:sticky;top:var(--space-4)}
+  .map-card{padding:var(--space-4);border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-surface);
+            box-shadow:var(--shadow-lg)}
+  #map{height:clamp(380px,52vh,560px);border-radius:var(--radius-lg);background:var(--color-neutral-200);
+       overflow:hidden;z-index:0}
+  /* タイルペインへのCSS filterは、再生中の再合成でタイルが一瞬消える原因に
+     なりうるため撤去。淡色ベースマップ（CARTO Positron）で同じ色味を出す。 */
+  .leaflet-container{font-family:var(--font-body);background:#eceae4}
+  .leaflet-control-attribution{background:color-mix(in srgb,var(--color-surface) 82%,transparent)!important;
+      font-size:9px!important;border-radius:999px 0 0 0;padding:2px 8px!important}
+
+  .readout{display:flex;align-items:center;gap:var(--space-4);padding:0 var(--space-2) var(--space-3);flex-wrap:wrap}
+  .clock{font-family:"Caprasimo",var(--jp-round);font-size:34px;line-height:1;letter-spacing:-.02em;
+         font-variant-numeric:tabular-nums;min-width:104px}
+  .state{display:flex;flex-direction:column;gap:2px;margin-right:auto}
+  .state-main{font-family:var(--jp-round);font-weight:700;font-size:15px}
+  .state-sub{font-size:12px;color:var(--color-neutral-700)}
+  .pill-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;
+    padding:4px 12px;border-radius:999px;background:var(--color-accent-100);color:var(--color-accent-800)}
+
+  .controls{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-2) 0;flex-wrap:wrap}
+  .icon-btn{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;cursor:pointer;
+    border-radius:999px;background:var(--color-accent);color:#fff;box-shadow:var(--shadow-sm);transition:background .15s}
+  .icon-btn:hover{background:var(--color-accent-600)}
+  .icon-btn:active{background:var(--color-accent-700)}
+  .icon-btn.ghost{background:transparent;color:var(--color-neutral-800);box-shadow:none;
+    border:1.5px solid var(--color-divider);width:40px;height:40px}
+  .icon-btn.ghost:hover{background:var(--color-accent-100);color:var(--color-accent-800)}
+  .icon-btn.ghost[aria-pressed="true"]{background:var(--color-accent-2-200);border-color:transparent;color:var(--color-accent-2-900)}
+  button:focus-visible,input:focus-visible,a:focus-visible,.stopcard:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+
+  .scrub{flex:1 1 180px;min-width:160px;-webkit-appearance:none;appearance:none;height:8px;border-radius:999px;
+    background:var(--color-neutral-200);cursor:pointer}
+  .scrub::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:var(--color-accent);border:3px solid var(--color-surface);box-shadow:var(--shadow-sm)}
+  .scrub::-moz-range-thumb{width:16px;height:16px;border:3px solid var(--color-surface);border-radius:50%;
+    background:var(--color-accent)}
+  .speed{display:flex;gap:2px;background:var(--color-neutral-200);border-radius:999px;padding:3px}
+  .speed button{border:0;background:transparent;cursor:pointer;font-family:var(--font-heading);font-size:12px;
+    padding:5px 11px;border-radius:999px;color:var(--color-neutral-800)}
+  .speed button[aria-pressed="true"]{background:var(--color-surface);color:var(--color-text);box-shadow:var(--shadow-sm)}
+
+  /* map marker pins */
+  .pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;
+    font-family:"Caprasimo",var(--jp-round);font-size:14px;line-height:1;
+    background:var(--color-surface);color:var(--color-neutral-700);
+    box-shadow:0 0 0 2px var(--color-neutral-300) inset,var(--shadow-md);transition:transform .25s}
+  .pin.done{background:var(--color-accent);color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,#fff 75%,transparent),var(--shadow-md)}
+  .pin.here{background:var(--color-accent);color:#fff;transform:scale(1.28);
+    box-shadow:0 0 0 4px color-mix(in srgb,var(--color-accent) 28%,transparent),var(--shadow-lg)}
+  .pin.term{background:var(--color-accent-2);color:#fff;font-size:12px}
+  .car{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;
+    background:var(--color-surface);color:var(--color-accent-800);
+    box-shadow:0 0 0 3px var(--color-accent),var(--shadow-lg)}
+  .car.rest{color:var(--color-accent-2-800);box-shadow:0 0 0 3px var(--color-accent-2),var(--shadow-lg)}
+  .maplabel{font-family:var(--jp-round);font-weight:700;font-size:11px;white-space:nowrap;
+    background:color-mix(in srgb,var(--color-surface) 88%,transparent);padding:2px 9px;border-radius:999px;
+    box-shadow:var(--shadow-sm);color:var(--color-neutral-900)}
+
+  /* schedule */
+  /* min-width:0 / minmax(0,…) は、狭い画面でグリッド項目が min-content 幅
+     （約400px）まで踏ん張り、横スクロールが出るのを防ぐため */
+  .sched{display:flex;flex-direction:column;min-width:0}
+  .row{display:grid;grid-template-columns:66px minmax(0,1fr);gap:var(--space-4)}
+  .time{font-family:"Caprasimo",var(--jp-round);font-size:17px;line-height:1.2;padding-top:14px;
+    color:var(--color-neutral-800);font-variant-numeric:tabular-nums}
+  .stop{position:relative;padding-left:calc(var(--space-6) + 12px);padding-bottom:var(--space-4)}
+  .stop::before{content:"";position:absolute;left:15px;top:0;bottom:0;width:2px;background:var(--color-accent-2-200)}
+  .stop:last-child::before{display:none}
+  .dot{position:absolute;left:0;top:12px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+    font-family:"Caprasimo",var(--jp-round);font-size:14px;background:var(--color-surface);
+    box-shadow:0 0 0 2px var(--color-accent-2-200) inset;color:var(--color-neutral-700);z-index:1;transition:.25s}
+  .stop.done .dot{background:var(--color-accent-2-300);box-shadow:none;color:var(--color-accent-2-900)}
+  .stop.here .dot{background:var(--color-accent);color:#fff;box-shadow:0 0 0 6px var(--color-accent-100)}
+  .stopcard{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;border:0;
+    background:var(--color-surface);border-radius:calc(var(--radius-lg) * 1.05);padding:var(--space-4) var(--space-6);
+    box-shadow:var(--shadow-sm);transition:box-shadow .25s,transform .25s,background .25s}
+  .stopcard:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+  .stop.here .stopcard{box-shadow:var(--shadow-lg);background:var(--color-accent-100)}
+  .stopcard h3{font-size:20px;margin:0 0 6px;font-family:var(--jp-round);font-weight:700;letter-spacing:0}
+  .stopcard .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:var(--space-3)}
+  .stopcard p{margin:0;font-size:13.5px;line-height:1.75;color:var(--color-neutral-800);text-wrap:pretty}
+  .terminal .stopcard{background:var(--color-accent-2-200)}
+  .terminal.here .stopcard{background:var(--color-accent-2-300);box-shadow:var(--shadow-lg)}
+  .leg{display:flex;align-items:center;gap:10px;margin:0 0 var(--space-4);padding-left:calc(var(--space-6) + 12px);
+    font-size:12px;color:var(--color-neutral-700)}
+  .leg .dash{flex:none;width:26px;height:2px;border-radius:2px;background:var(--color-accent-300)}
+  .sub{display:flex;flex-direction:column;gap:6px;margin-top:var(--space-3);padding-top:var(--space-3);
+    border-top:1px solid var(--color-divider)}
+  .sub div{display:flex;gap:12px;font-size:12.5px;color:var(--color-neutral-800)}
+  .sub b{font-family:"Caprasimo",var(--jp-round);min-width:86px;font-variant-numeric:tabular-nums;font-weight:400}
+  .warn{display:flex;gap:10px;margin-top:var(--space-3);padding:var(--space-3) var(--space-4);
+    border-radius:var(--radius-md);background:color-mix(in srgb,var(--color-accent-200) 70%,var(--color-surface));
+    font-size:12.5px;line-height:1.7;color:var(--color-accent-900)}
+  .warn svg{flex:none;margin-top:2px}
+  .shot{margin-top:var(--space-3);height:150px;border-radius:var(--radius-md);overflow:hidden;
+    min-width:0;max-width:100%}
+
+  /* 写真スロットのローテーション用クロスフェード（photo-rotator.js が制御） */
+  image-slot{transition:opacity .32s ease}
+  image-slot[data-fading]{opacity:0}
+  @media (prefers-reduced-motion:reduce){image-slot{transition:none}}
+
+  /* budget */
+  .budget{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:var(--space-8);align-items:center;
+    background:var(--color-surface);border-radius:calc(var(--radius-lg) * 1.15);padding:var(--space-8);
+    box-shadow:var(--shadow-sm)}
+  .bar{display:flex;height:56px;border-radius:999px;overflow:hidden;box-shadow:var(--shadow-sm)}
+  .bar div{display:grid;place-items:center;font-family:var(--jp-round);font-weight:700;font-size:12px;color:#fff}
+  .barlegend{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);margin-top:var(--space-4)}
+  .barlegend span{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--color-neutral-800)}
+  .swatch{width:12px;height:12px;border-radius:50%;flex:none}
+  .totals{text-align:left}
+  .totals .big{font-family:"Caprasimo",var(--jp-round);font-size:52px;line-height:1;letter-spacing:-.02em}
+  .totals p{font-size:13px;color:var(--color-neutral-700);margin:var(--space-2) 0 0;line-height:1.7}
+
+  .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--space-6)}
+  .note{background:var(--color-surface);border-radius:calc(var(--radius-lg) * 1.05);padding:var(--space-6);
+    box-shadow:var(--shadow-sm)}
+  .note h4{font-family:var(--jp-round);font-weight:700;font-size:16px;margin:8px 0 var(--space-2)}
+  .note p{margin:0;font-size:13px;line-height:1.75;color:var(--color-neutral-800);text-wrap:pretty}
+  footer{padding:var(--space-8) 0 calc(var(--space-8) * 1.6);font-size:12px;color:var(--color-neutral-600)}
+
+  @media (max-width:980px){
+    .hero{grid-template-columns:1fr}
+    .hero-photo{max-width:340px}
+    .plan{grid-template-columns:minmax(0,1fr)}
+    .map-col{position:static;min-width:0}
+    .budget{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav" style="padding-left:0;padding-right:0">
+    <span class="nav-brand">積丹 DAY TRIP</span>
+    <span style="font-size:12.5px;color:var(--color-neutral-700)">2026 夏 ／ 車1台</span>
+    <span class="pill-badge"><span class="num">8:00</span> 出発 → <span class="num">17:45</span> 帰宅</span>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <div class="kicker">札幌発・日帰りドライブ</div>
+      <h1>積丹ブルーと、<br>海辺のBBQ。</h1>
+      <p class="lead">札幌を朝8時に出て、余市で一息、島武意海岸で積丹ブルーを撮り、美国の無料サイトで4時間のBBQ。日が高いうちに黄金岬を眺めて、18時前に帰宅する10時間の行程。</p>
+      <div class="chips">
+        <div class="chip"><b class="num">74</b><span>km ／ 片道</span></div>
+        <div class="chip"><b class="num">1:44</b><span>移動 ／ 片道</span></div>
+        <div class="chip"><b class="num">4</b><span>時間 ／ BBQ</span></div>
+        <div class="chip"><b class="num">5</b><span>スポット</span></div>
+      </div>
+    </div>
+    <div class="hero-photo washed">
+      <image-slot id="hero-shakotan" shape="circle" src="img/web/blue/blue-01.webp"
+                  placeholder="積丹ブルーの写真をドロップ"></image-slot>
+    </div>
+  </header>
+
+  <section class="sec" style="padding-top:0">
+    <div class="sec-head">
+      <h2>行程シミュレーション</h2>
+      <p>再生すると1日の移動を早送りで再現します。時計は実時間、停車中は圧縮して進みます。カードをタップするとその時刻へジャンプ。</p>
+    </div>
+
+    <div class="plan">
+      <div class="map-col">
+        <div class="map-card">
+          <div class="readout">
+            <div class="clock num" id="clock">8:00</div>
+            <div class="state">
+              <div class="state-main" id="state-main">出発前</div>
+              <div class="state-sub" id="state-sub">札幌市内 — 再生を押すと出発します</div>
+            </div>
+            <div class="pill-badge" id="dist">走行 0 km</div>
+          </div>
+          <div id="map"></div>
+          <div class="controls">
+            <button class="icon-btn" id="play" aria-label="再生">
+              <svg id="play-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"></polygon></svg>
+            </button>
+            <input class="scrub" id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="タイムライン">
+            <button class="icon-btn ghost" id="restart" aria-label="最初から">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+            </button>
+            <button class="icon-btn ghost" id="follow" aria-pressed="true" aria-label="車を追従">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg>
+            </button>
+            <div class="speed" id="speed">
+              <button data-s="0.5">0.5x</button>
+              <button data-s="1" aria-pressed="true">1x</button>
+              <button data-s="2">2x</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sched" id="sched"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head">
+      <h2>時間配分</h2>
+      <p>8:00〜18:00の10時間。移動に4時間、BBQに4時間、残りを撮影と予備に。</p>
+    </div>
+    <div class="budget">
+      <div>
+        <div class="bar" id="bar"></div>
+        <div class="barlegend" id="barlegend"></div>
+      </div>
+      <div class="totals">
+        <div class="big num">10:00</div>
+        <p>予備は25分。往路の休憩を削れば野営場に10:30台着を狙えます — 夏場の駐車場対策の余白として使うのがおすすめ。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head">
+      <h2>差し替え候補と補足</h2>
+      <p>BBQの長さと帰宅時刻をどこで調整するか。</p>
+    </div>
+    <div class="notes">
+      <div class="note">
+        <span class="tag tag-outline">差し替え候補</span>
+        <h4>神威岬（★4.6）</h4>
+        <p>積丹随一の名所。ただし駐車場から先端まで徒歩往復40〜50分、美国から片道30分。BBQ4時間と両立させると18:00帰宅は厳しいので、BBQを3時間に短縮するなら差し替え候補。</p>
+      </div>
+      <div class="note">
+        <span class="tag tag-accent-2">復路の寄り道</span>
+        <h4>えぞうしカフェ（余市・★4.7）</h4>
+        <p>無料駐車場・トイレ清潔。平日16:00／土日17:00閉店なので、15:20に積丹を出て16:15頃の到着になります。この場合は黄金岬を省略してください。</p>
+      </div>
+      <div class="note">
+        <span class="tag tag-accent">撮影のタイミング</span>
+        <h4>積丹ブルーは10〜14時</h4>
+        <p>太陽が高い時間がいちばん映えるため撮影スポットは午前に配置。順序を入れ替えて島武意海岸を14時台にする案もありますが、撤収後になるので帰宅が18時を超えやすくなります。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    ルート・所要時間は Google マップの実測（片道 74.1km／1時間44分）を基準にした目安です。地図は OpenStreetMap のデータを使用しています。
+  </footer>
+</div>
+
+<script>
+/* ---------- route geometry (approximate road traces) ---------- */
+// 出発地点は小数第2位に丸めた概略座標（約1km四方）。個人宅を特定できないようにするため。
+const A = [[43.06,141.27],[43.0760,141.2560],[43.1010,141.2470],[43.1230,141.2160],[43.1385,141.1720],
+  [43.1520,141.1350],[43.1585,141.0900],[43.1680,141.0430],[43.1900,141.0080],[43.1985,140.9945],
+  [43.2075,140.9450],[43.2110,140.9000],[43.2205,140.8570],[43.2050,140.8090],[43.1880,140.7935]];
+const B = [[43.1880,140.7935],[43.1990,140.7900],[43.2130,140.7770],[43.2330,140.7570],[43.2480,140.7180],
+  [43.2620,140.6960],[43.2660,140.6650],[43.2760,140.6280],[43.2820,140.6060],[43.2800,140.5950]];
+const C = [[43.2800,140.5950],[43.2700,140.5560],[43.2680,140.5150],[43.2790,140.4900],[43.3050,140.4770],
+  [43.3255,140.4700],[43.3350,140.4695],[43.3395,140.4660]];
+const CAMP=[43.2838,140.6035], OGON=[43.2892,140.5818], MID=[43.2865,140.5850];
+const rev=a=>a.slice().reverse();
+const LEGS=[
+  A,
+  B.concat(C.slice(1)),
+  rev(C).concat([CAMP]),
+  [CAMP,[43.2800,140.5950],MID,OGON],
+  [OGON,MID,[43.2800,140.5950]].concat(rev(B).slice(1)).concat(rev(A).slice(1))
+];
+
+const STOPS=[
+  {n:1,name:"道の駅 スペース・アップルよいち",time:"9:00 – 9:25",dur:"休憩 25分",tag:null,at:A[A.length-1],
+   status:"休憩中",statusSub:"道の駅 スペース・アップルよいち",
+   text:"9:00オープンなので到着とほぼ同時。トイレ・売店あり、余市名物のアップル系ソフトクリームが定番。以降は積丹まで店が減るので、出発前にトイレを済ませておくと安心。"},
+  {n:2,name:"島武意海岸",time:"10:20 – 10:55",dur:"撮影 35分",tag:"撮影スポット",at:C[C.length-1],
+   status:"撮影中",statusSub:"島武意海岸 展望台",
+   text:"積丹で最も評価の高い展望スポット（★4.4／1,400件超）。駐車場から短いトンネルを抜けると視界が一気に開け、積丹ブルーの断崖絶壁が広がります。展望台までなら往復10分程度、午前の順光でいちばん青が出る時間帯。海岸へ降りる階段は急なので、撮影だけなら展望台で切り上げるのが時間的に正解。",
+   slot:"shimamui",slotLabel:"島武意海岸の写真をドロップ",slotSrc:"img/web/shimamui/shimamui-01.webp"},
+  {n:3,name:"美国 小泊野営場",time:"11:15 – 15:15",dur:"BBQ 4時間",tag:"メイン",at:CAMP,
+   status:"BBQ中",statusSub:"美国 小泊野営場（海沿い・無料）",
+   text:"無料の海沿いサイト。ウォシュレット付きトイレ・炊事場・足洗い場ありで清潔との評価。",
+   sub:[["11:15 – 11:45","設営（30分）"],["11:45 – 14:45","BBQ・食事（3時間）"],["14:45 – 15:15","撤収・ゴミ整理（30分）"]],
+   warn:"夏場は駐車場が午前中で埋まるという口コミが多いので、11時台着はやや遅め。混雑期は往路の休憩を短縮して10:30台着を狙うと安全です。",
+   slot:"bbq",slotLabel:"BBQ・サイトの写真をドロップ",slotSrc:"img/web/camp/camp-01.webp"},
+  {n:4,name:"黄金岬",time:"15:20 – 15:40",dur:"展望 20分",tag:"余裕があれば",at:OGON,
+   status:"展望中",statusSub:"黄金岬 展望台",
+   text:"野営場から車5分。積丹観光協会の駐車場に停めて展望台まで徒歩10分ほど。撤収が押したらここは省略してOK。"}
+];
+
+const PHASES=[
+  {kind:"drive",leg:0,min:60,play:6.4,to:0,label:"余市へ移動中",sub:"国道5号（または札樽道・小樽IC経由）"},
+  {kind:"stop",stop:0,min:25,play:1.8},
+  {kind:"drive",leg:1,min:55,play:6.0,to:1,label:"島武意海岸へ移動中",sub:"余市 → 古平 → 美国 → 入舸"},
+  {kind:"stop",stop:1,min:35,play:2.0},
+  {kind:"drive",leg:2,min:20,play:2.4,to:2,label:"野営場へ移動中",sub:"島武意海岸 → 美国 小泊"},
+  {kind:"stop",stop:2,min:240,play:3.6},
+  {kind:"drive",leg:3,min:5,play:1.0,to:3,label:"黄金岬へ移動中",sub:"野営場から車5分"},
+  {kind:"stop",stop:3,min:20,play:1.6},
+  {kind:"drive",leg:4,min:125,play:7.6,to:"home",label:"札幌へ帰路",sub:"余市の道の駅、または小樽のコンビニで15分休憩"}
+];
+const TOTAL_PLAY=PHASES.reduce((s,p)=>s+p.play,0);
+
+/* ---------- schedule markup ---------- */
+const tagCls={"撮影スポット":"tag-accent","メイン":"tag-accent-2","余裕があれば":"tag-outline"};
+function row(time,inner,cls){return `<div class="row"><div class="time">${time}</div><div class="${cls}">${inner}</div></div>`;}
+let html = row('8:00',`
+  <div class="dot">S</div>
+  <div class="stopcard" role="button" tabindex="0" data-jump="0">
+    <h3>札幌 出発</h3>
+    <div class="meta"><span class="tag tag-neutral">スタート</span></div>
+    <p>国道5号（または札樽道・小樽IC経由）で余市方面へ。</p>
+  </div>`,'stop terminal','');
+STOPS.forEach((s,i)=>{
+  const ph=PHASES.findIndex(p=>p.kind==="drive"&&p.to===i);
+  const d=PHASES[ph];
+  html += `<div class="row"><div class="time"></div><div class="leg"><span class="dash"></span>${d.label.replace('移動中','')}　${d.sub}　<b style="font-family:var(--font-heading);font-weight:400">${d.min}分</b></div></div>`;
+  html += row(s.time.split(' – ')[0],`
+    <div class="dot num">${s.n}</div>
+    <div class="stopcard" role="button" tabindex="0" data-jump="${ph+1}">
+      <h3>${s.name}</h3>
+      <div class="meta">
+        ${s.tag?`<span class="tag ${tagCls[s.tag]}">${s.tag}</span>`:''}
+        <span class="tag tag-neutral">${s.dur}</span>
+        <span style="font-size:12px;color:var(--color-neutral-600)" class="num">${s.time}</span>
+      </div>
+      <p>${s.text}</p>
+      ${s.sub?`<div class="sub">${s.sub.map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`:''}
+      ${s.warn?`<div class="warn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round"><path d="M12 9v4M12 17h.01"></path><circle cx="12" cy="12" r="9"></circle></svg><span>${s.warn}</span></div>`:''}
+      ${s.slot?`<div class="shot washed"><image-slot id="${s.slot}" shape="rounded" radius="16" src="${s.slotSrc}" placeholder="${s.slotLabel}"></image-slot></div>`:''}
+    </div>`,`stop stop-${i}`);
+});
+html += `<div class="row"><div class="time"></div><div class="leg"><span class="dash"></span>黄金岬 → 札幌　途中で15分のトイレ休憩　<b style="font-family:var(--font-heading);font-weight:400">2時間5分</b></div></div>`;
+html += row('17:45',`
+  <div class="dot">G</div>
+  <div class="stopcard" role="button" tabindex="0" data-jump="${PHASES.length-1}">
+    <h3>帰宅</h3>
+    <div class="meta"><span class="tag tag-neutral">ゴール</span><span style="font-size:12px;color:var(--color-neutral-600)">予備 25分</span></div>
+    <p>余市の道の駅（17:00まで）または小樽のコンビニで休憩を挟んで、17:45頃に到着。</p>
+  </div>`,'stop terminal stop-home');
+document.getElementById('sched').innerHTML=html;
+
+/* ---------- budget bar ---------- */
+const BUDGET=[["往路（移動1h44＋休憩）",120,"var(--color-accent-500)"],["撮影スポット",95,"var(--color-accent-2-500)"],
+  ["BBQ（設営〜撤収）",240,"var(--color-accent-700)"],["復路（移動1h44＋休憩）",120,"var(--color-accent-400)"],
+  ["予備",25,"var(--color-neutral-400)"]];
+document.getElementById('bar').innerHTML=BUDGET.map(b=>
+  `<div style="flex:${b[1]};background:${b[2]}">${b[1]>=90?Math.floor(b[1]/60)+':'+String(b[1]%60).padStart(2,'0'):''}</div>`).join('');
+document.getElementById('barlegend').innerHTML=BUDGET.map(b=>
+  `<span><i class="swatch" style="background:${b[2]}"></i>${b[0]} — <b class="num" style="font-weight:400">${Math.floor(b[1]/60)}:${String(b[1]%60).padStart(2,'0')}</b></span>`).join('');
+
+/* ---------- map ---------- */
+const map=L.map('map',{zoomSnap:0,zoomControl:false,attributionControl:true}).setView([43.24,140.85],10);
+// 淡色ベースマップ（CARTO Positron）。keepBuffer を広げ、ズーム中の逐次更新を
+// 止めることで、再生中にタイルが破棄されて白くなるのを防ぐ。
+const tiles=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{
+  subdomains:'abcd',maxZoom:19,keepBuffer:4,updateWhenZooming:false,crossOrigin:true,
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, '+
+    '&copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}).addTo(map);
+// タイル取得に失敗したら一度だけ静かに再試行（回線の瞬断・レート制限対策）
+tiles.on('tileerror',e=>{const el=e.tile;if(!el||el.dataset.retried)return;el.dataset.retried='1';
+  const u=el.src;setTimeout(()=>{el.src=u.includes('?')?u+'&r=1':u+'?r=1';},600);});
+L.control.zoom({position:'bottomright'}).addTo(map);
+// レイアウト変化（サイドバー折返し・端末回転など）で灰色が残らないように
+if(window.ResizeObserver){let rt=0;new ResizeObserver(()=>{clearTimeout(rt);
+  rt=setTimeout(()=>map.invalidateSize({animate:false}),120);}).observe(document.getElementById('map'));}
+
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const ACC=css('--color-accent')||'#c67139', SAGE=css('--color-accent-2')||'#7a8a5e';
+
+const base=[],prog=[];
+LEGS.forEach((leg,i)=>{
+  base.push(L.polyline(leg,{color:'#fff',weight:9,opacity:.85,lineCap:'round'}).addTo(map));
+  base.push(L.polyline(leg,{color:'#8d8578',weight:3.5,opacity:.55,dashArray:'1 7',lineCap:'round'}).addTo(map));
+});
+LEGS.forEach((leg,i)=>{
+  prog.push(L.polyline([],{color:i===4?SAGE:ACC,weight:6,opacity:.95,lineCap:'round',lineJoin:'round'}).addTo(map));
+});
+
+const pinIcon=(txt,cls)=>L.divIcon({className:'',html:`<div class="pin ${cls}">${txt}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
+const stopMarkers=STOPS.map((s,i)=>L.marker(s.at,{icon:pinIcon(s.n,''),zIndexOffset:200}).addTo(map)
+  .bindTooltip(s.name,{direction:'top',offset:[0,-14],className:'',opacity:1}));
+L.marker(A[0],{icon:pinIcon('S','term'),zIndexOffset:150}).addTo(map).bindTooltip('札幌（出発・帰宅）',{direction:'top',offset:[0,-14]});
+[[A[9],'小樽'],[B[5],'古平'],[B[9],'美国']].forEach(([p,t])=>
+  L.marker(p,{icon:L.divIcon({className:'',html:`<div class="maplabel">${t}</div>`,iconSize:[0,0]}),
+    interactive:false,zIndexOffset:50}).addTo(map));
+
+const carHTML=`<div class="car"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"></path><circle cx="7" cy="17" r="2"></circle><path d="M9 17h6"></path><circle cx="17" cy="17" r="2"></circle></svg></div>`;
+const car=L.marker(A[0],{icon:L.divIcon({className:'',html:carHTML,iconSize:[38,38],iconAnchor:[19,19]}),
+  zIndexOffset:900,interactive:false}).addTo(map);
+const routeBounds=L.latLngBounds(LEGS.flat());
+map.fitBounds(routeBounds,{padding:[42,42]});
+
+/* ---------- leg metrics ---------- */
+const KM=(a,b)=>{const dy=(b[0]-a[0])*111.2,dx=(b[1]-a[1])*111.2*Math.cos(a[0]*Math.PI/180);return Math.hypot(dx,dy);};
+const METRICS=LEGS.map(leg=>{
+  const seg=[];let tot=0;
+  for(let i=1;i<leg.length;i++){const d=KM(leg[i-1],leg[i]);seg.push(d);tot+=d;}
+  return {seg,tot};
+});
+function along(legIdx,f){
+  const leg=LEGS[legIdx],m=METRICS[legIdx];let want=Math.max(0,Math.min(1,f))*m.tot,i=0;
+  while(i<m.seg.length-1&&want>m.seg[i]){want-=m.seg[i];i++;}
+  const t=m.seg[i]?want/m.seg[i]:0,a=leg[i],b=leg[i+1]||leg[i];
+  return {pos:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],cut:leg.slice(0,i+1),
+    bearing:Math.atan2((b[1]-a[1])*Math.cos(a[0]*Math.PI/180),b[0]-a[0])*180/Math.PI};
+}
+
+/* ---------- playback ---------- */
+let t=0,playing=false,speed=1,follow=true,zoomCur=map.getZoom(),zoomApplied=map.getZoom(),
+    last=0,userMoved=false;
+const clockEl=document.getElementById('clock'),mainEl=document.getElementById('state-main'),
+      subEl=document.getElementById('state-sub'),distEl=document.getElementById('dist'),
+      scrub=document.getElementById('scrub'),playBtn=document.getElementById('play'),
+      playIcon=document.getElementById('play-icon');
+const PLAY_SVG='<polygon points="6 3 20 12 6 21 6 3" fill="currentColor"></polygon>';
+const PAUSE_SVG='<rect x="6" y="4" width="4" height="16" rx="1.4" fill="currentColor"></rect><rect x="14" y="4" width="4" height="16" rx="1.4" fill="currentColor"></rect>';
+const hhmm=m=>`${Math.floor(m/60)}:${String(Math.round(m)%60).padStart(2,'0')}`;
+
+function phaseAt(pt){let acc=0;for(let i=0;i<PHASES.length;i++){const p=PHASES[i];
+  if(pt<acc+p.play||i===PHASES.length-1)return{i,f:Math.min(1,(pt-acc)/p.play),startMin:minsBefore(i),acc};acc+=p.play;}}
+function minsBefore(i){let m=480;for(let k=0;k<i;k++)m+=PHASES[k].min;return m;}
+function playStart(i){let s=0;for(let k=0;k<i;k++)s+=PHASES[k].play;return s;}
+
+let doneKm=0;
+function kmBefore(i){let k=0;for(let x=0;x<i;x++)if(PHASES[x].kind==='drive')k+=METRICS[PHASES[x].leg].tot;return k;}
+
+function render(){
+  const {i,f,startMin}=phaseAt(t),p=PHASES[i];
+  clockEl.textContent=hhmm(startMin+p.min*f);
+  let pos,bearing=null,activeStop=-1,nextStop=-1;
+
+  if(p.kind==='drive'){
+    const a=along(p.leg,f);pos=a.pos;bearing=a.bearing;
+    prog[p.leg].setLatLngs(a.cut.concat([a.pos]));
+    mainEl.textContent=p.label;subEl.textContent=p.sub;
+    nextStop=typeof p.to==='number'?p.to:-1;
+    distEl.textContent='走行 '+Math.round(kmBefore(i)+METRICS[p.leg].tot*f)+' km';
+  }else{
+    const s=STOPS[p.stop];pos=s.at;activeStop=p.stop;
+    mainEl.textContent=s.status;subEl.textContent=s.statusSub+'　（'+s.time+'）';
+    distEl.textContent='走行 '+Math.round(kmBefore(i))+' km';
+  }
+  car.setLatLng(pos);
+  const el=car.getElement();
+  if(el){const d=el.firstElementChild;if(d){d.classList.toggle('rest',p.kind==='stop');
+    d.style.transform=p.kind==='stop'?'scale(1.06)':'';}}
+
+  // progress lines for other legs
+  PHASES.forEach((ph,k)=>{if(ph.kind!=='drive')return;
+    if(k<i)prog[ph.leg].setLatLngs(LEGS[ph.leg]);
+    else if(k>i)prog[ph.leg].setLatLngs([]);});
+
+  // marker + card states
+  STOPS.forEach((s,k)=>{
+    const cls=k===activeStop?'here':(t>=playStart(PHASES.findIndex(q=>q.kind==='stop'&&q.stop===k))?'done':'');
+    const m=stopMarkers[k].getElement();
+    if(m&&m.firstElementChild)m.firstElementChild.className='pin '+cls;
+    const row=document.querySelector('.stop-'+k);
+    if(row)row.className='stop stop-'+k+(cls?' '+cls:'');
+  });
+  const homeRow=document.querySelector('.stop-home');
+  if(homeRow)homeRow.className='stop terminal stop-home'+(i===PHASES.length-1&&f>.985?' here':'');
+  scrub.value=Math.round(t/TOTAL_PLAY*1000);
+
+  if(follow){
+    const targetZoom=p.kind==='stop'?13.2:(p.leg===4?10.6:11.6);
+    zoomCur+= (targetZoom-zoomCur)*0.07;
+    // 毎フレーム setView(pos,zoom) するとズーム値が毎回変わり、Leaflet が
+    // タイルグリッドを再構築（_abortLoading／_pruneTiles）し続けるため、
+    // 読み込み途中のタイルが破棄されて地図が白くなる。
+    // → 位置は panTo（タイルグリッドを触らない）、ズームは0.25刻みに量子化して
+    //   実際に段が変わったときだけ setView する。
+    const qz=Math.round(zoomCur*4)/4;
+    userMoved=true;
+    if(Math.abs(qz-zoomApplied)>=0.24){zoomApplied=qz;map.setView(pos,qz,{animate:false});}
+    else map.panTo(pos,{animate:false});
+    userMoved=false;
+  }
+}
+
+function frame(ts){
+  if(!last)last=ts;const dt=(ts-last)/1000;last=ts;
+  if(playing){t+=dt*speed;
+    if(t>=TOTAL_PLAY){t=TOTAL_PLAY;setPlaying(false);}
+    render();}
+  requestAnimationFrame(frame);
+}
+function setPlaying(v){playing=v;playIcon.innerHTML=v?PAUSE_SVG:PLAY_SVG;
+  playBtn.setAttribute('aria-label',v?'一時停止':'再生');}
+
+playBtn.onclick=()=>{if(t>=TOTAL_PLAY)t=0;setPlaying(!playing);};
+document.getElementById('restart').onclick=()=>{t=0;render();setPlaying(true);};
+const followBtn=document.getElementById('follow');
+followBtn.onclick=()=>{follow=!follow;followBtn.setAttribute('aria-pressed',follow);
+  if(!follow)map.flyToBounds(routeBounds,{padding:[42,42],duration:.7});
+  else {zoomCur=map.getZoom();zoomApplied=map.getZoom();}};
+document.getElementById('speed').onclick=e=>{const b=e.target.closest('button[data-s]');if(!b)return;
+  speed=parseFloat(b.dataset.s);
+  [...e.currentTarget.children].forEach(c=>c.setAttribute('aria-pressed',c===b));};
+scrub.oninput=e=>{t=e.target.value/1000*TOTAL_PLAY;render();};
+function jumpTo(b){
+  t=Math.min(TOTAL_PLAY-0.01,playStart(+b.dataset.jump));follow=true;followBtn.setAttribute('aria-pressed',true);
+  render();setPlaying(true);}
+const schedEl=document.getElementById('sched');
+schedEl.addEventListener('click',e=>{
+  if(e.target.closest('image-slot')||e.target.closest('.shot'))return;
+  const b=e.target.closest('[data-jump]');if(b)jumpTo(b);});
+schedEl.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  const b=e.target.closest('[data-jump]');if(!b||e.target.closest('.shot'))return;
+  e.preventDefault();jumpTo(b);});
+map.on('dragstart',()=>{if(!userMoved){follow=false;followBtn.setAttribute('aria-pressed',false);}});
+// 手動ズーム中に追従カメラが上書きしないよう、ユーザー操作なら追従を解除
+map.on('zoomstart',()=>{if(!userMoved&&follow){follow=false;followBtn.setAttribute('aria-pressed',false);}});
+
+render();
+requestAnimationFrame(frame);
+setTimeout(()=>{if(t===0)setPlaying(true);},1100);
+</script>
+</body>
+</html>
